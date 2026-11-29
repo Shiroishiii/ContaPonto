@@ -43,22 +43,72 @@ enum CorrectionStatus {
   REJECTED
 }
 
+// BIOMETRIC ENUMS
+
+enum BiometricStatus {
+  NOT_REGISTERED
+  PENDING
+  ACTIVE
+  REJECTED
+  DISABLED
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum LivenessResult {
+  PASSED
+  FAILED
+  NOT_ATTEMPTED
+}
+
+enum ManualPunchStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum ManualPunchReason {
+  FACE_NOT_RECOGNIZED
+  LOW_CONFIDENCE
+  LIVENESS_FAILED
+  CAMERA_UNAVAILABLE
+  CAPTURE_FAILED
+  GEOLOCATION_UNAVAILABLE
+  OUTSIDE_RADIUS
+  NO_BIOMETRIC_PROFILE
+  BIOMETRIC_DISABLED
+  SERVICE_UNAVAILABLE
+  GEOLOCATION_FAILED
+}
+
 // EMPRESA
 
 model Company {
-  id        Int      @id @default(autoincrement())
-  name      String   @db.VarChar(150)
-  cnpj      String?  @unique @db.VarChar(18)
-  timezone  String   @default("America/Sao_Paulo") @db.VarChar(60)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(150)
+  cnpj         String?  @unique @db.VarChar(18)
+  timezone     String   @default("America/Sao_Paulo") @db.VarChar(60)
+  latitude     Float?   @db.Double
+  longitude    Float?   @db.Double
+  radiusMeters Int?     @default(100)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  users              User[]
-  employees          Employee[]
-  workSchedules      WorkSchedule[]
-  timeRecords        TimeRecord[]
-  correctionRequests CorrectionRequest[]
-  auditLogs          AuditLog[]
+  users                   User[]
+  employees               Employee[]
+  workSchedules           WorkSchedule[]
+  timeRecords             TimeRecord[]
+  correctionRequests      CorrectionRequest[]
+  auditLogs               AuditLog[]
+  manualPunchRequests     ManualPunchRequest[]
+  biometricProfiles       BiometricProfile[]
+  faceVerificationAttempts FaceVerificationAttempt[]
 }
 
 // USUÁRIOS E AUTENTICAÇÃO
@@ -75,11 +125,12 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  company             Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  employee            Employee?
-  passwordResetTokens PasswordResetToken[]
-  reviewedCorrections CorrectionRequest[]  @relation("CorrectionReviewer")
-  auditLogs           AuditLog[]
+  company                 Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  employee                Employee?
+  passwordResetTokens     PasswordResetToken[]
+  reviewedCorrections     CorrectionRequest[]   @relation("CorrectionReviewer")
+  reviewedManualPunches   ManualPunchRequest[]  @relation("ManualPunchReviewer")
+  auditLogs               AuditLog[]
 
   @@index([companyId])
   @@index([companyId, role])
@@ -88,24 +139,27 @@ model User {
 // FUNCIONÁRIOS
 
 model Employee {
-  id            Int            @id @default(autoincrement())
-  companyId     Int
-  userId        Int?           @unique
-  employeeCode  String         @db.VarChar(30)
-  fullName      String         @db.VarChar(150)
-  cpf           String?        @db.VarChar(14)
-  phone         String?        @db.VarChar(20)
-  position      String?        @db.VarChar(100)
-  admissionDate DateTime?      @db.Date
-  status        EmployeeStatus @default(ACTIVE)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id                 Int            @id @default(autoincrement())
+  companyId          Int
+  userId             Int?           @unique
+  employeeCode       String         @db.VarChar(30)
+  fullName           String         @db.VarChar(150)
+  cpf                String?        @db.VarChar(14)
+  phone              String?        @db.VarChar(20)
+  position           String?        @db.VarChar(100)
+  admissionDate      DateTime?      @db.Date
+  status             EmployeeStatus @default(ACTIVE)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
-  company             Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  user                User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
-  scheduleAssignments EmployeeSchedule[]
-  timeRecords         TimeRecord[]
-  correctionRequests  CorrectionRequest[]
+  company                   Company                    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  user                      User?                      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  scheduleAssignments       EmployeeSchedule[]
+  timeRecords               TimeRecord[]
+  correctionRequests        CorrectionRequest[]
+  biometricProfile          BiometricProfile?
+  faceVerificationAttempts  FaceVerificationAttempt[]
+  manualPunchRequests       ManualPunchRequest[]
 
   @@unique([companyId, employeeCode])
   @@unique([companyId, cpf])
@@ -247,4 +301,79 @@ model AuditLog {
   @@index([companyId, createdAt])
   @@index([userId, createdAt])
   @@index([entity, entityId])
+}
+
+// BIOMETRIC PROFILE
+
+model BiometricProfile {
+  id              Int             @id @default(autoincrement())
+  companyId       Int
+  employeeId      Int             @unique
+  encryptedTemplate String         @db.Text
+  status          BiometricStatus @default(NOT_REGISTERED)
+  enrolledAt      DateTime?
+  lastVerifiedAt  DateTime?
+  disabledAt      DateTime?
+  disabledReason  String?         @db.Text
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  company         Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  employee        Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([employeeId])
+}
+
+// FACE VERIFICATION ATTEMPT
+
+model FaceVerificationAttempt {
+  id              Int               @id @default(autoincrement())
+  companyId       Int
+  employeeId      Int
+  challengeId     String            @db.VarChar(64)
+  status          VerificationStatus @default(PENDING)
+  similarityScore Float?
+  livenessResult  LivenessResult    @default(NOT_ATTEMPTED)
+  livenessDetails Json?
+  deviceInfo      Json?
+  ipAddress       String?           @db.VarChar(45)
+  userAgent       String?           @db.VarChar(255)
+  expiresAt       DateTime
+  completedAt     DateTime?
+  createdAt       DateTime          @default(now())
+
+  company         Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  employee        Employee          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, employeeId, createdAt])
+  @@index([companyId, status])
+  @@index([challengeId])
+}
+
+// MANUAL PUNCH REQUEST
+
+model ManualPunchRequest {
+  id              Int                @id @default(autoincrement())
+  companyId       Int
+  employeeId      Int
+  punchType       PunchType
+  requestedAt     DateTime           @db.DateTime(3)
+  reason          ManualPunchReason
+  description     String?            @db.Text
+  geolocation     Json?
+  status          ManualPunchStatus  @default(PENDING)
+  reviewedById    Int?
+  reviewedAt      DateTime?
+  reviewerNote    String?            @db.Text
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  company         Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  employee        Employee           @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  reviewedBy      User?              @relation("ManualPunchReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([companyId, status])
+  @@index([employeeId, createdAt])
+  @@index([companyId, employeeId, status])
 }

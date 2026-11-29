@@ -8,6 +8,9 @@ import workdayRoutes from "./workdayRoutes.js";
 import correctionRoutes from "./correctionRoutes.js";
 import activityRoutes from "./activityRoutes.js";
 import reportRoutes from "./reportRoutes.js";
+import biometricRoutes from "./biometricRoutes.js";
+import manualPunchRoutes from "./manualPunchRoutes.js";
+import companyRoutes from "./companyRoutes.js";
 
 const router = Router();
 
@@ -39,5 +42,8 @@ router.use("/workday", workdayRoutes);
 router.use("/corrections", correctionRoutes);
 router.use("/activities", activityRoutes);
 router.use("/reports", reportRoutes);
+router.use("/biometrics", biometricRoutes);
+router.use("/manual-punches", manualPunchRoutes);
+router.use("/company", companyRoutes);
 
 export default router;

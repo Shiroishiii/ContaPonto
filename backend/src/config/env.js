@@ -4,7 +4,8 @@ dotenv.config();
 
 const requiredVariables = [
     "DATABASE_URL",
-    "JWT_SECRET"
+    "JWT_SECRET",
+    "BIOMETRIC_ENCRYPTION_KEY"
 ];
 
 for (const variable of requiredVariables) {

@@ -294,6 +294,10 @@ export async function calculateEmployeeWorkday(
     }
 
     const timezone = employee.company.timezone || "America/Sao_Paulo";
+    const ALLOWED_TIMEZONE = "America/Sao_Paulo";
+    if (timezone !== ALLOWED_TIMEZONE) {
+        throw createError("Apenas a localização 'America/Sao_Paulo' é permitida.");
+    }
 
     try {
         new Intl.DateTimeFormat("en-US", {

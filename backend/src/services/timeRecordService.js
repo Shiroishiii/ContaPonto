@@ -1,6 +1,7 @@
 
 import prisma from "../config/database.js";
 import { getRecordSequence } from "../utils/workdayRules.js";
+import { checkBiometricForPunch } from "./biometricService.js";
 
 const RECORD_SEQUENCE = [
     "ENTRY",
@@ -96,7 +97,7 @@ function createError(message, status = 400) {
     return error;
 }
 
-export async function registerTimeRecord(userId, companyId, type) {
+export async function registerTimeRecord(userId, companyId, type, biometricData = null) {
     if (!RECORD_SEQUENCE.includes(type)) {
         throw createError("Tipo de registro inválido.");
     }
@@ -114,6 +115,44 @@ export async function registerTimeRecord(userId, companyId, type) {
 
     if (!employee) {
         throw createError("Funcionário ativo não encontrado.", 404);
+    }
+
+    // Check biometric requirements
+    const biometricStatus = await checkBiometricForPunch(companyId, employee.id);
+    let source = "WEB";
+    let verificationAttemptId = null;
+
+    // If biometric is required and active, verify biometric data
+    if (biometricStatus.requiresBiometric) {
+      if (!biometricData || !biometricData.verificationAttemptId) {
+        throw createError("Verificação biométrica obrigatória para este registro.", 400, "BIOMETRIC_REQUIRED", {
+          biometricStatus,
+        });
+      }
+
+      // Verify the biometric attempt was approved
+      const attempt = await prisma.faceVerificationAttempt.findUnique({
+        where: { id: biometricData.verificationAttemptId },
+      });
+
+      if (!attempt || attempt.employeeId !== employee.id || attempt.companyId !== companyId) {
+        throw createError("Tentativa de verificação biométrica inválida.", 400, "INVALID_VERIFICATION_ATTEMPT");
+      }
+
+      if (attempt.status !== "APPROVED") {
+        throw createError("Verificação biométrica não foi aprovada.", 400, "VERIFICATION_NOT_APPROVED", {
+          attemptStatus: attempt.status,
+        });
+      }
+
+      // Check if attempt is recent (within 5 minutes)
+      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+      if (attempt.completedAt < fiveMinutesAgo) {
+        throw createError("Verificação biométrica expirou. Realize uma nova verificação.", 400, "VERIFICATION_EXPIRED");
+      }
+
+      source = "BIOMETRIC";
+      verificationAttemptId = attempt.id;
     }
 
     const now = new Date();
@@ -145,7 +184,7 @@ export async function registerTimeRecord(userId, companyId, type) {
         const expectedType = recordSequence[records.length];
 
         if (records.length > 0 && records.at(-1).recordedAt.getTime() >= now.getTime()) {
-            throw createError("O horÃ¡rio do novo registro deve ser posterior ao Ãºltimo registro.", 409);
+            throw createError("O horário do novo registro deve ser posterior ao último registro.", 409);
         }
 
         if (type !== expectedType) {
@@ -167,7 +206,8 @@ export async function registerTimeRecord(userId, companyId, type) {
                 employeeId: employee.id,
                 type,
                 recordedAt: now,
-                source: "WEB",
+                source,
+                biometricVerificationId: verificationAttemptId,
             },
         });
 
@@ -181,6 +221,8 @@ export async function registerTimeRecord(userId, companyId, type) {
                 details: {
                     type,
                     recordedAt: now.toISOString(),
+                    source,
+                    biometricVerificationId: verificationAttemptId,
                 },
             },
         });
