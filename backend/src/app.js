@@ -1,3 +1,4 @@
+
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -24,6 +25,7 @@ if (env.nodeEnv === "development") {
 
 app.use("/api", routes);
 
+// Tratamento de rotas inexistentes
 app.use((req, res) => {
     res.status(404).json({
         success: false,
@@ -31,6 +33,7 @@ app.use((req, res) => {
     });
 });
 
+// Tratamento global de erros
 app.use(errorMiddleware);
 
 export default app;

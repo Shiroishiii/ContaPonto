@@ -1,3 +1,4 @@
+
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -5,7 +6,7 @@ dotenv.config();
 const requiredVariables = [
     "DATABASE_URL",
     "JWT_SECRET",
-    "BIOMETRIC_ENCRYPTION_KEY"
+    "BIOMETRIC_ENCRYPTION_KEY",
 ];
 
 for (const variable of requiredVariables) {
@@ -17,5 +18,5 @@ for (const variable of requiredVariables) {
 export const env = {
     port: Number(process.env.PORT) || 3333,
     nodeEnv: process.env.NODE_ENV || "development",
-    frontendUrl: process.env.FRONTEND_URL || "http://localhost:5173"
+    frontendUrl: process.env.FRONTEND_URL || "http://localhost:5173",
 };
