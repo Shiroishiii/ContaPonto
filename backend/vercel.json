@@ -3,7 +3,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
   "buildCommand": "npm run build",
-  "framework": "other",
   "functions": {
     "api/index.js": {
       "maxDuration": 30
