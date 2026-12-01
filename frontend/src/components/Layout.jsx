@@ -47,6 +47,7 @@ export default function Layout({ role }) {
 
   return (
     <div className={`app ${col ? 'col' : ''} ${open ? 'op' : ''}`}>
+      {open && <button className="nav-scrim" aria-label="Fechar menu" onClick={() => setOpen(false)} />}
       <aside className="sb">
         <div className="top">
           <div className="logo"><span className="lg"><Icon n="bars" /></span><span className="tx">CONTA <i>PONTO</i></span></div>

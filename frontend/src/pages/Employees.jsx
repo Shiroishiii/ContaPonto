@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { Avatar, Badge, Icon, PageHeader, Pagination } from '../components/ui'
 import EmployeeForm from '../components/EmployeeForm'
+import EmployeeScheduleForm from '../components/EmployeeScheduleForm'
 import { exportPDF } from '../exportFiles'
 import { carga, fmtCPF, fmtTel } from '../utils'
 import { updateEmployeeStatus } from '../services/employeeService'
@@ -17,8 +18,9 @@ function Profile({ emp }) {
       <div className="row"><Avatar name={emp.n} solid size={44} /><div style={{ flex: 1 }}><h2>{emp.n}</h2><div className="sm">{emp.c}</div></div><Badge t={emp.s} /></div>
       <div className="fg" style={{ margin: '20px 0' }}>{info.map(([k, v]) => <div key={k}><div className="lb">{k}</div><div style={{ marginTop: 4 }}>{v}</div></div>)}</div>
       <div className="lb" style={{ marginBottom: 6 }}>Histórico recente</div>
-      {rs.length ? <table><thead><tr><th>Data</th><th>Entrada</th><th>Saída</th><th>Total</th></tr></thead><tbody>{rs.map((r, i) => <tr key={i}><td>{r.d.split('-').reverse().join('/')}</td><td>{r.en}</td><td>{r.sa}</td><td>{r.t}</td></tr>)}</tbody></table> : <div className="sm">Sem registros recentes.</div>}
+      {rs.length ? <div className="sc"><table><thead><tr><th>Data</th><th>Entrada</th><th>Saída</th><th>Total</th></tr></thead><tbody>{rs.map((r, i) => <tr key={i}><td>{r.d.split('-').reverse().join('/')}</td><td>{r.en}</td><td>{r.sa}</td><td>{r.t}</td></tr>)}</tbody></table></div> : <div className="sm">Sem registros recentes.</div>}
       <div className="row" style={{ justifyContent: 'flex-end', marginTop: 18 }}>
+        <button className="bt o" onClick={() => openModal(<EmployeeScheduleForm employee={emp} />)}><Icon n="cal" /> Gerenciar jornada</button>
         <button className="bt o" onClick={() => openModal(<EmployeeForm employee={emp} />)}><Icon n="edit" /> Editar</button>
         <button className="bt o" onClick={closeModal}>Fechar</button>
       </div>

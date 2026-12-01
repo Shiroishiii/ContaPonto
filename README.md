@@ -1,388 +1,207 @@
-<div align="center">
+# ContaPonto
 
-# 🕐 ContaPonto
+## 1. Apresentação
 
-**Sistema de controle de ponto eletrônico com autenticação biométrica facial**
+O **ContaPonto** é um sistema web para organizar o registro e o acompanhamento da jornada de trabalho por empresa. Ele centraliza funcionários, jornadas, marcações de ponto, solicitações de correção e relatórios em áreas próprias para administração e funcionários.
 
-[![Node.js](https://img.shields.io/badge/Node.js-18+-green.svg)](https://nodejs.org/)
-[![React](https://img.shields.io/badge/React-18+-blue.svg)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue.svg)](https://www.typescriptlang.org/)
-[![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748.svg)](https://www.prisma.io/)
-[![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000.svg)](https://vercel.com/)
-[![LGPD](https://img.shields.io/badge/LGPD-Compliant-orange.svg)](https://www.gov.br/pt-br/servicos/consultar-a-lei-geral-de-protecao-de-dados-lgpd)
-[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+O sistema busca reduzir controles manuais dispersos e facilitar a consulta dos horários registrados e das divergências da jornada. Seus objetivos atuais são manter os registros em um banco centralizado, aplicar jornadas configuradas por funcionário e oferecer um fluxo administrativo para analisar correções.
 
-</div>
+## 2. Funcionalidades
 
----
+### Autenticação e usuários
 
-## 📋 Sobre o Projeto
+- Cadastro de empresa com criação da conta administradora.
+- Login por e-mail e senha. As senhas são armazenadas com hash bcrypt; a API emite JWT e valida o usuário e seu perfil nas rotas protegidas.
+- Perfis de administrador e funcionário, autorização por papel e separação dos dados por empresa.
+- O administrador cadastra o funcionário e suas credenciais de acesso.
+- A sessão do frontend pode ser restaurada após recarregar a página; o token fica no `localStorage` do navegador.
+- Existem telas de recuperação e redefinição de senha, mas esses fluxos ainda não estão disponíveis na API.
 
-O **ContaPonto** é uma solução completa para controle de jornada de trabalho, desenvolvida com foco em **segurança**, **conformidade legal (LGPD)** e **experiência do usuário**. O sistema substitui métodos tradicionais de ponto (papel, cartão, digital) por **autenticação biométrica facial** com detecção de vivacidade (liveness detection), garantindo que o registro seja feito pela pessoa certa, no lugar certo e na hora certa.
+### Gerenciamento de funcionários
 
-### ✨ Principais Diferenciais
+- Cadastro de funcionário com nome, matrícula, e-mail e senha. CPF, telefone, cargo e data de admissão são opcionais.
+- Consulta, edição e alteração de status: ativo, inativo ou afastado.
+- Associação de funcionário a uma jornada com data inicial.
+- Validação de CPF e telefone, unicidade da matrícula e CPF por empresa e unicidade global do e-mail de usuário.
 
-| Funcionalidade | Descrição |
-|---|---|
-| 🔐 **Biometria Facial** | Face-API.js com modelos TinyFaceDetector + FaceLandmarks68Net + FaceRecognitionNet |
-| 🛡 **Detecção de Vivacidade** | 5 desafios aleatórios: Piscar, Virar esquerda/direita, Sorrir, Balançar cabeça |
-| 🔒 **Criptografia AES-256-GCM** | Templates biométricos criptografados com PBKDF2 (100k iterações) |
-| 📍 **Geolocalização (Haversine)** | Validação de perímetro configurável por empresa |
-| ⚖ **LGPD Nativa** | Exclusão em cascata (Right to be Forgotten) + Auditoria completa |
-| 📝 **Ponto Manual** | Fluxo de solicitação → aprovação admin para falhas biométricas |
-| 🏢 **Multi-empresa** | Isolamento total de dados por `companyId` |
+### Registro de ponto
 
----
+- Registro pela área do funcionário, seguindo a sequência definida para o dia: entrada, início do intervalo, retorno e saída.
+- Se a jornada não tiver intervalo, a sequência é entrada e saída.
+- Consulta das marcações do dia e do histórico diário. O horário é gerado pelo servidor e a origem é registrada como `WEB`.
+- O funcionário pode solicitar inclusão ou ajuste de uma marcação. Um administrador pode aprovar ou rejeitar o pedido, com anotação opcional; inclusões e ajustes aprovados alteram os registros.
+- O serviço de correção também suporta remoção de registro, embora o formulário atual do funcionário ofereça os fluxos de inclusão e ajuste.
 
-## 🏗 Arquitetura
+### Cálculo de jornada
 
-```
-conta-ponto/
-├── 📦 backend/                 # API REST (Express 5 + Prisma + MySQL)
+- Apuração diária com base na jornada atribuída e nos registros do funcionário.
+- Cálculo de minutos trabalhados e de intervalo, carga prevista, saldo, horas extras, déficit, atraso e saída antecipada quando aplicáveis.
+- Situações diárias incluem folga, sem jornada, não iniciada, em andamento e concluída.
+- Cálculo conforme o fuso horário definido pela empresa, cujo padrão é `America/Sao_Paulo`. Dias sem jornada não recebem carga prevista.
+
+### Reconhecimento facial e geolocalização
+
+- Reconhecimento facial/biometria e validação por geolocalização não estão implementados. O schema, as rotas e o serviço de marcação não armazenam imagem ou template biométrico, coordenadas nem resultados de validação facial ou geográfica.
+
+### Jornadas, solicitações e auditoria
+
+- Criação, consulta, edição e ativação ou desativação de jornadas.
+- Configuração de horários por dia da semana, com intervalo opcional e carga horária diária calculada.
+- Associação de jornada a funcionário com data inicial.
+- Consulta de solicitações de correção pelo funcionário e pelo administrador; análise e decisão ficam restritas ao administrador.
+- Registro de eventos administrativos de funcionários, jornadas e solicitações no log de auditoria, com filtros por categoria, entidade e ação.
+
+### Relatórios e exportação
+
+- Relatório administrativo por período e, opcionalmente, por funcionário ativo. O período máximo é de 93 dias.
+- Consolidação de carga prevista, tempo trabalhado, horas extras, atrasos e dias incompletos.
+- Exportação de relatórios em CSV e PDF no navegador. A tela de funcionários também exporta a lista em PDF.
+
+## 3. Tecnologias
+
+- **Frontend:** React 18, React Router, Vite e Tailwind CSS; jsPDF e jsPDF-AutoTable para exportação PDF.
+- **Backend:** Node.js, Express 5, Prisma 6, Zod, JWT e bcrypt.
+- **Banco de dados:** MySQL.
+- **Infraestrutura da API:** Helmet, CORS configurável e Morgan para logs HTTP em desenvolvimento.
+
+## 4. Estrutura do projeto
+
+```text
+.
+├── backend/
+│   ├── prisma/             # Schema e migrations
 │   ├── src/
-│   │   ├── config/             # Env, Database (Prisma Singleton)
-│   │   ├── controllers/        # Camada de apresentação
-│   │   ├── middlewares/        # Auth, Validação (Zod), Erros
-│   │   ├── routes/             # Rotas versionadas (/api)
-│   │   ├── services/           # Regras de negócio
-│   │   │   ├── biometricService.js
-│   │   │   ├── faceRecognitionService.js
-│   │   │   ├── timeRecordService.js
-│   │   │   ├── manualPunchService.js
-│   │   │   └── ...
-│   │   ├── utils/              # AppError, Crypto, Helpers
-│   │   ├── validators/         # Schemas Zod
-│   │   ├── app.js              # Express Factory
-│   │   └── server.js           # Entry point (dev only)
-│   ├── api/index.js            # 🚀 Serverless Entry (Vercel)
-│   ├── prisma/schema.prisma    # Schema completo
-│   └── vercel.json             # Config Vercel Backend
-│
-├── 🌐 frontend/                # SPA (React 18 + Vite + Tailwind)
+│   │   ├── config/         # Ambiente e conexão Prisma
+│   │   ├── controllers/    # Tratamento das requisições
+│   │   ├── middlewares/    # Autenticação, autorização e erros
+│   │   ├── routes/         # Rotas da API
+│   │   ├── services/       # Regras de negócio
+│   │   ├── utils/          # Regras compartilhadas
+│   │   └── validators/     # Validação de entradas com Zod
+│   ├── test/               # Testes automatizados
+│   └── .env.example
+├── frontend/
 │   ├── src/
-│   │   ├── components/         # UI + BiometricVerification
-│   │   ├── pages/              # ClockIn, Dashboard, Admin...
-│   │   ├── services/           # API clients (biometric, timeRecord, manualPunch)
-│   │   ├── context/            # AppContext (Auth, State)
-│   │   ├── utils/              # faceDetection (face-api.js wrapper)
-│   │   └── styles/
-│   └── vercel.json             # Config Vercel Frontend (SPA)
-│
-└── DEPLOYMENT.md               # Guia completo de deploy
+│   │   ├── components/     # Layout, formulários e componentes visuais
+│   │   ├── context/        # Sessão e estado compartilhado
+│   │   ├── pages/          # Telas administrativas e do funcionário
+│   │   └── services/       # Comunicação com a API
+│   └── .env.example
+└── README.md
 ```
 
-### Padrões Adotados
+## 5. Requisitos
 
-- **Service Layer** — Regras de negócio isoladas em `services/`
-- **Repository Pattern** — Prisma encapsulado em `config/database.js` (Singleton)
-- **Zod Validation** — Schemas em `validators/` + middleware `validate.js`
-- **Error Handling** — `AppError` com status codes semânticos
-- **Audit Trail** — `AuditLog` automático em operações sensíveis
-- **ES Modules** — `type: module` em todo o backend
+- Node.js (recomendado: versão 20 ou superior) e npm.
+- Instância MySQL acessível pela URL de conexão configurada.
 
----
-
-## 🚀 Quick Start
-
-### Pré-requisitos
-
-- Node.js 18+
-- MySQL 8.0+ (ou MariaDB 10.5+)
-- npm / pnpm / yarn
-
-### Instalação Local
-
-```bash
-# 1. Clone o repositório
-git clone https://github.com/seu-usuario/conta-ponto.git
-cd conta-ponto
-
-# 2. Backend
-cd backend
-cp .env.example .env
-# Edite .env com suas credenciais
-npm install
-npm run db:generate
-npm run db:migrate
-npm run dev          # http://localhost:3333
-
-# 3. Frontend (novo terminal)
-cd ../frontend
-cp .env.example .env.local
-npm install
-npm run dev          # http://localhost:5173
-```
-
-### Variáveis de Ambiente Essenciais
-
-**Backend (`.env`)**
-```env
-DATABASE_URL="mysql://user:pass@localhost:3306/conta_ponto"
-JWT_SECRET="sua-chave-super-secreta-min-32-chars"
-FRONTEND_URL="http://localhost:5173"
-BIOMETRIC_ENCRYPTION_KEY="chave-hex-64-chars-para-aes-256-gcm"
-```
-
-**Frontend (`.env.local`)**
-```env
-VITE_API_URL=http://localhost:3333/api
-```
-
-> 💡 **Gerar chaves seguras:**
-> ```bash
-> # JWT_SECRET / BIOMETRIC_ENCRYPTION_KEY
-> node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-> ```
-
----
-
-## 📚 API Reference
-
-### Autenticação
-| Método | Endpoint | Descrição |
-|---|---|---|
-| `POST` | `/api/auth/login` | Login usuário/empresa |
-| `POST` | `/api/auth/register-company` | Registro nova empresa + admin |
-| `GET` | `/api/auth/me` | Dados do usuário autenticado |
-
-### Funcionários
-| Método | Endpoint | Descrição |
-|---|---|---|
-| `GET` | `/api/employees` | Listar funcionários da empresa |
-| `POST` | `/api/employees` | Cadastrar funcionário |
-| `GET` | `/api/employees/:id` | Detalhes do funcionário |
-| `PUT` | `/api/employees/:id` | Atualizar funcionário |
-| `PATCH` | `/api/employees/:id/status` | Alterar status (ATIVE/INACTIVE) |
-
-### Registro de Ponto
-| Método | Endpoint | Descrição |
-|---|---|---|
-| `GET` | `/api/time-records/today` | Registros de hoje do usuário |
-| `POST` | `/api/time-records` | Registrar ponto (com/sem biometria) |
-| `GET` | `/api/time-records/report` | Relatório mensal (admin) |
-
-### Biometria
-| Método | Endpoint | Descrição |
-|---|---|---|
-| `GET` | `/api/biometrics/status` | Status do perfil biométrico |
-| `POST` | `/api/biometrics/enroll` | Cadastrar face (descritor + qualidade) |
-| `POST` | `/api/biometrics/disable` | Desativar biometria (LGPD) |
-| `POST` | `/api/biometrics/verify/initiate` | Iniciar verificação (gera desafio) |
-| `POST` | `/api/biometrics/verify/complete` | Completar verificação (descritor + frames) |
-| `GET` | `/api/biometrics/attempts` | Histórico de tentativas |
-
-### Ponto Manual
-| Método | Endpoint | Descrição |
-|---|---|---|
-| `POST` | `/api/manual-punches` | Solicitar ponto manual |
-| `GET` | `/api/manual-punches/my-requests` | Minhas solicitações |
-| `GET` | `/api/manual-punches/pending/count` | Contagem pendentes (admin) |
-| `PATCH` | `/api/manual-punches/:id/approve` | Aprovar (admin) |
-| `PATCH` | `/api/manual-punches/:id/reject` | Rejeitar (admin) |
-
-### Empresa / Geolocalização
-| Método | Endpoint | Descrição |
-|---|---|---|
-| `GET` | `/api/company/geolocation` | Coordenadas + raio da empresa |
-| `POST` | `/api/company/geolocation` | Atualizar geolocalização (admin) |
-| `POST` | `/api/company/geolocation/validate` | Validar coordenadas do usuário |
-
-### Health Check
-| Método | Endpoint | Descrição |
-|---|---|---|
-| `GET` | `/api/health` | Status da API + DB |
-
----
-
-## 🔐 Segurança & Conformidade
-
-### Criptografia Biométrica
-```
-Template Facial (Float32Array[128])
-        │
-        ▼
-PBKDF2 (SHA-256, 100.000 iterações, salt 16 bytes)
-        │
-        ▼
-Chave AES-256 (32 bytes) + IV (12 bytes)
-        │
-        ▼
-AES-256-GCM → Ciphertext + AuthTag
-        │
-        ▼
-Armazenado: { encryptedData, iv, authTag, salt, algorithm }
-```
-
-### LGPD — Art. 18 (Direitos do Titular)
-- ✅ **Confirmação e Acesso** — `GET /api/biometrics/status`
-- ✅ **Correção** — Re-enrollment via `POST /api/biometrics/enroll`
-- ✅ **Anonimização/Bloqueio/Eliminação** — `POST /api/biometrics/disable`
-  - Remove: `BiometricProfile` + `FaceVerificationAttempt` + `AuditLog` (cascata)
-- ✅ **Portabilidade** — Exportação via `AuditLog`
-- ✅ **Informação sobre compartilhamento** — Logs de auditoria rastreáveis
-
-### Headers de Segurança (Helmet)
-- `Content-Security-Policy`
-- `X-Frame-Options: DENY`
-- `X-Content-Type-Options: nosniff`
-- `Referrer-Policy: strict-origin-when-cross-origin`
-- `Permissions-Policy: camera=(), geolocation=()`
-
----
-
-## 🧪 Testes
-
-```bash
-# Backend
-cd backend
-npm test                    # Testes unitários (Node --test)
-npm run db:studio          # Prisma Studio (visualizar dados)
-
-# Frontend
-cd frontend
-npm run build              # Build de produção (valida TypeScript)
-npm run preview            # Preview local do build
-```
-
-### Cobertura de Testes Backend
-- ✅ `faceRecognitionService.test.js` — Criptografia, comparação, validação liveness
-- ✅ `biometricService.test.js` — Enrollment, verificação, LGPD delete
-- ✅ `timeRecordService.test.js` — Sequência de ponto, validações
-- ✅ `workdayCalculationService.test.js` — Cálculos de jornada, horas extras
-
----
-
-## ☁️ Deploy na Vercel
-
-O projeto está configurado para **deploy como dois projetos independentes** a partir do mesmo repositório GitHub.
-
-### 1. Backend (`conta-ponto-backend`)
-- **Root Directory:** `backend/`
-- **Framework:** Other
-- **Build Command:** `npm run build`
-- **Output Directory:** `.`
-- **Serverless Function:** `api/index.js` (30s, 1024MB)
-
-### 2. Frontend (`conta-ponto-frontend`)
-- **Root Directory:** `frontend/`
-- **Framework:** Vite
-- **Build Command:** `npm run build`
-- **Output Directory:** `dist`
-- **Rewrites:** SPA fallback para `index.html`
-
-### Variáveis de Produção
-
-| Projeto | Variáveis Obrigatórias |
-|---|---|
-| **Backend** | `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL`, `BIOMETRIC_ENCRYPTION_KEY` |
-| **Frontend** | `VITE_API_URL` |
-
-📖 **Guia completo:** [`DEPLOYMENT.md`](DEPLOYMENT.md) — Inclui checklist pré-deploy, troubleshooting, rollback, monitoramento.
-
----
-
-## 📁 Schema do Banco (Resumo)
-
-```prisma
-// Principais modelos
-User              // Conta de acesso (email, passwordHash, role)
-Employee          // Dados profissionais (vinculado a User + Company)
-Company           // Empresa (geolocalização, timezone, configurações)
-WorkSchedule      // Jornada (entrada, saída, intervalos, tolerâncias)
-TimeRecord        // Registros de ponto (tipo, origem, biometricData)
-BiometricProfile  // Template criptografado + metadados
-FaceVerificationAttempt  // Tentativas (desafio, frames, resultado, geo)
-ManualPunchRequest     // Solicitações manuais (fluxo aprovação)
-AuditLog          // Trilha de auditoria (ação, entidade, detalhes)
-```
-
----
-
-## 🛠 Stack Tecnológica
+## 6. Configuração e execução local
 
 ### Backend
-| Tecnologia | Versão | Uso |
-|---|---|---|
-| Node.js | 18+ | Runtime |
-| Express | 5.x | Framework Web |
-| Prisma | 6.x | ORM + Migrations |
-| MySQL | 8.0+ | Database |
-| bcrypt | 6.x | Hash senhas (12 rounds) |
-| jsonwebtoken | 9.x | JWT Auth |
-| zod | 4.x | Validação schemas |
-| helmet | 8.x | Security headers |
-| cors | 2.x | CORS configurável |
-| morgan | 1.x | Logging HTTP |
 
-### Frontend
-| Tecnologia | Versão | Uso |
-|---|---|---|
-| React | 18.x | UI Library |
-| Vite | 5.x | Build Tool + Dev Server |
-| TailwindCSS | 3.x | Utility-first CSS |
-| face-api.js | 0.22.x | Face detection/recognition |
-| React Router | 6.x | Roteamento SPA |
-| jsPDF | 2.x | Geração de relatórios PDF |
+Crie um banco MySQL vazio e configure o backend:
 
-### Deploy & Infra
-| Ferramenta | Uso |
-|---|---|
-| Vercel | Serverless Functions + Static Hosting |
-| GitHub Actions | CI/CD (opcional) |
-| PlanetScale / Neon / Railway | MySQL Gerenciado |
-
----
-
-## 📖 Documentação Adicional
-
-- [`DEPLOYMENT.md`](DEPLOYMENT.md) — Guia completo de deploy Vercel
-- [`backend/docs/biometric-module.md`](backend/docs/biometric-module.md) — Especificação técnica do módulo biométrico
-- [`backend/prisma/schema.prisma`](backend/prisma/schema.prisma) — Schema completo do banco
-
----
-
-## 🤝 Contribuindo
-
-```bash
-# 1. Fork o projeto
-# 2. Crie uma branch
-git checkout -b feature/nova-funcionalidade
-
-# 3. Commit suas mudanças
-git commit -m 'feat: adiciona nova funcionalidade'
-
-# 4. Push para a branch
-git push origin feature/nova-funcionalidade
-
-# 5. Abra um Pull Request
+```powershell
+cd backend
+npm install
+Copy-Item .env.example .env
 ```
 
-### Padrões de Commit (Conventional Commits)
-- `feat:` — Nova funcionalidade
-- `fix:` — Correção de bug
-- `docs:` — Documentação
-- `refactor:` — Refatoração
-- `test:` — Testes
-- `chore:` — Manutenção
+Edite `backend/.env`. Configure `DATABASE_URL` com credenciais, host e nome do banco, e defina um segredo longo e aleatório em `JWT_SECRET`.
 
----
+| Variável | Finalidade | Padrão/observação |
+| --- | --- | --- |
+| `PORT` | Porta HTTP da API | `3333` |
+| `NODE_ENV` | Ambiente; Morgan registra requisições em desenvolvimento | `development` |
+| `DATABASE_URL` | Conexão Prisma com MySQL | Obrigatória |
+| `JWT_SECRET` | Segredo usado para assinar tokens | Obrigatória |
+| `JWT_EXPIRES_IN` | Validade do JWT | `1d` |
+| `FRONTEND_URL` | Origem autorizada pelo CORS | `http://localhost:5173` |
 
-## 📄 Licença
+Gere o Prisma Client, aplique as migrations e inicie o servidor:
 
-Este projeto está licenciado sob a **MIT License** — veja o arquivo [LICENSE](LICENSE) para detalhes.
+```powershell
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
 
----
+A API ficará disponível em `http://localhost:3333/api`. `GET /api/health` verifica a conexão com o banco. O seed cria uma empresa, um administrador, cinco funcionários, jornadas e marcações recentes. Para entrar, use `admin@demo.contaponto.com` com a senha `Demo123!`; a mesma senha funciona nas contas dos funcionários. O seed pode ser executado novamente e recria os dados da empresa de demonstração.
 
-## ⚖ Conformidade Legal
+### Frontend
 
-> **Importante:** Este sistema foi projetado para atender à **Lei 13.874/2019 (Liberdade Econômica)**, **Portaria 671/2021 (ME)** e **LGPD (Lei 13.709/2018)**. A responsabilidade pela configuração correta de jornadas, tolerâncias e regras de negócio cabe ao administrador da empresa. Consulte sempre um contador ou advogado trabalhista.
+Em outro terminal:
 
----
+```powershell
+cd frontend
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
 
-<div align="center">
+O Vite inicia em `http://localhost:5173`. `VITE_API_URL` define a URL base da API; sem essa variável, o frontend usa `http://localhost:3333/api`.
 
-**Desenvolvido com ❤️ para simplificar o controle de ponto no Brasil**
+## 7. Scripts disponíveis
 
-[Reportar Bug](https://github.com/seu-usuario/conta-ponto/issues) • [Solicitar Feature](https://github.com/seu-usuario/conta-ponto/issues) • [Documentação](DEPLOYMENT.md)
+Execute cada comando a partir da pasta indicada.
 
-</div>
+### Backend (`backend/`)
+
+| Comando | Descrição |
+| --- | --- |
+| `npm run dev` | Inicia a API com Nodemon |
+| `npm start` | Inicia a API com Node.js |
+| `npm test` | Executa os testes em `test/*.test.js` usando `node --test` |
+| `npm run db:generate` | Gera o Prisma Client |
+| `npm run db:migrate` | Executa `prisma migrate dev` |
+| `npm run db:studio` | Abre o Prisma Studio |
+| `npm run db:seed` | Recria os dados da empresa de demonstração |
+
+### Frontend (`frontend/`)
+
+| Comando | Descrição |
+| --- | --- |
+| `npm run dev` | Inicia o servidor de desenvolvimento Vite |
+| `npm run build` | Gera os arquivos de produção em `dist/` |
+| `npm run preview` | Serve localmente o build de produção |
+
+## 8. API
+
+Todas as rotas têm o prefixo `/api`. Rotas protegidas recebem `Authorization: Bearer <token>`. A API valida o token, carrega o usuário e aplica autorização por perfil.
+
+| Método | Caminho | Acesso | Operação |
+| --- | --- | --- | --- |
+| `GET` | `/` | Público | Identificação da API |
+| `GET` | `/health` | Público | Verifica a conexão com o banco |
+| `POST` | `/auth/register` | Público | Cria empresa e administrador |
+| `POST` | `/auth/login` | Público | Autentica e emite JWT |
+| `GET` | `/auth/me` | Autenticado | Retorna o usuário da sessão |
+| `GET`, `POST` | `/employees` | Administrador | Lista e cadastra funcionários |
+| `GET`, `PUT` | `/employees/:id` | Administrador | Consulta e edita funcionário |
+| `PATCH` | `/employees/:id/status` | Administrador | Altera status do funcionário |
+| `GET`, `POST` | `/schedules` | Administrador | Lista e cria jornadas |
+| `GET`, `PUT` | `/schedules/:id` | Administrador | Consulta e edita jornada |
+| `PATCH` | `/schedules/:id/status` | Administrador | Ativa ou desativa jornada |
+| `POST` | `/schedules/:id/assign` | Administrador | Atribui jornada a funcionário |
+| `GET` | `/time-records/today` | Autenticado | Consulta registros do dia; funcionário vê os próprios |
+| `POST` | `/time-records` | Funcionário | Registra a próxima marcação válida |
+| `GET` | `/workday/:employeeId/:date` | Autenticado | Consulta jornada calculada (`YYYY-MM-DD`) |
+| `GET`, `POST` | `/corrections` | Autenticado / funcionário | Lista solicitações e cria solicitação |
+| `POST` | `/corrections/:id/review` | Administrador | Aprova ou rejeita solicitação |
+| `GET` | `/activities` | Administrador | Consulta log de auditoria |
+| `GET` | `/reports` | Administrador | Consulta relatório por período |
+
+O schema Prisma também define modelos para tokens de recuperação de senha, mas a API não possui rotas ou serviço para executar esse fluxo.
+
+## 9. Testes
+
+Os testes automatizados cobrem validações de autenticação, funcionários, jornadas, sequência de marcações sem intervalo e solicitações de correção. Execute-os com `cd backend` e `npm test`. `backend/test-workday.js` é um utilitário separado e não é executado por esse comando.
+
+## 10. Deploy
+
+O repositório não contém configuração de deploy, container, pipeline CI/CD ou provedor de hospedagem. Para publicar, gere o frontend com `npm run build` e hospede `frontend/dist` em um servidor de arquivos estáticos; configure `VITE_API_URL` com a URL pública da API. Publique o backend em ambiente Node.js com acesso ao MySQL, configure as variáveis de ambiente e aplique as migrations Prisma durante a implantação. Configure `FRONTEND_URL` com a origem pública do frontend.
+
+## 11. Licença
+
+Distribuído sob a licença descrita no arquivo [LICENSE](LICENSE).

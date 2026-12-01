@@ -120,5 +120,5 @@ export function AppProvider({ children }) {
   }, [records])
   const adminRequests = requests
   const value = { theme, setTheme, photo, setPhoto, user, setUser, token, signIn, signUp, logout: clearSession, loading, dataLoading, dataError, refreshData, me, employees, setEmployees, records, setRecords, requests, setRequests, adminRequests, activities, setActivities, journeys, setJourneys, today, punch, unread, setUnread, toast, log: () => {}, openModal, closeModal }
-  return <Ctx.Provider value={value}>{children}{modal && <div className="mo on" onClick={(e) => e.target === e.currentTarget && closeModal()}><div className="md">{modal}</div></div>}<div id="ts">{toasts.map((t) => <div key={t.id}>{t.text}</div>)}</div></Ctx.Provider>
+  return <Ctx.Provider value={value}>{children}{modal && <div className="mo on"><div className="md">{modal}</div></div>}<div id="ts">{toasts.map((t) => <div key={t.id}>{t.text}</div>)}</div></Ctx.Provider>
 }

@@ -7,12 +7,21 @@ import { okm, onlyDigits, validCPF } from '../utils'
 export default function EmployeeForm({ employee }) {
   const { journeys, token, refreshData, closeModal, toast } = useApp()
   const assignment = employee?.scheduleAssignments?.find((x) => !x.endDate)
-  const [f, setF] = useState({ fullName: employee?.fullName || employee?.n || '', email: employee?.user?.email || employee?.e || '', position: employee?.position || employee?.c || '', cpf: employee?.cpf || '', phone: employee?.phone || employee?.tel || '', employeeCode: employee?.employeeCode || employee?.mat || '', scheduleId: assignment?.scheduleId || employee?.scheduleId || '', scheduleStartDate: new Date().toISOString().slice(0, 10), admissionDate: employee?.admissionDate ? new Date(employee.admissionDate).toISOString().slice(0, 10) : '', password: '' })
+  const [f, setF] = useState(() => ({ fullName: employee?.fullName || employee?.n || '', email: employee?.user?.email || employee?.e || '', position: employee?.position || employee?.c || '', cpf: employee?.cpf || '', phone: employee?.phone || employee?.tel || '', employeeCode: employee?.employeeCode || employee?.mat || '', scheduleId: assignment?.scheduleId || employee?.scheduleId || '', scheduleStartDate: new Date().toISOString().slice(0, 10), admissionDate: employee?.admissionDate ? new Date(employee.admissionDate).toISOString().slice(0, 10) : '', password: '' }))
+  const [initialF] = useState(f)
   const [err, setErr] = useState({})
   const [busy, setBusy] = useState(false)
+  const [busyRef] = useState(() => ({ current: false }))
   const set = (key) => (event) => setF((old) => ({ ...old, [key]: event.target.value }))
   const digits = (key, max) => (event) => setF((old) => ({ ...old, [key]: onlyDigits(event.target.value, max) }))
+  const dirty = Object.keys(initialF).some((key) => initialF[key] !== f[key])
+  const requestClose = () => {
+    if (busyRef.current) return
+    if (dirty && !window.confirm('Descartar as alterações preenchidas?')) return
+    closeModal()
+  }
   const save = async () => {
+    if (busyRef.current) return
     const errors = {}
     if (f.fullName.trim().length < 3) errors.fullName = 'Informe o nome completo.'
     if (!okm(f.email)) errors.email = 'Informe um e-mail válido.'
@@ -23,18 +32,20 @@ export default function EmployeeForm({ employee }) {
     if (!employee && f.scheduleId && !f.scheduleStartDate) errors.scheduleStartDate = 'Informe quando a jornada começa.'
     setErr(errors)
     if (Object.keys(errors).length) return
+    busyRef.current = true
     setBusy(true)
     try {
       const body = { fullName: f.fullName.trim(), email: f.email.trim(), employeeCode: f.employeeCode.trim(), cpf: f.cpf || undefined, phone: f.phone || undefined, position: f.position || undefined, admissionDate: f.admissionDate || undefined }
       if (employee) await updateEmployee(employee.id, body, token)
       else await createEmployee({ ...body, password: f.password, ...(f.scheduleId ? { scheduleId: Number(f.scheduleId), scheduleStartDate: f.scheduleStartDate } : {}) }, token)
       await refreshData()
+      setF({ ...initialF, fullName: '', email: '', position: '', cpf: '', phone: '', employeeCode: '', scheduleId: '', scheduleStartDate: new Date().toISOString().slice(0, 10), admissionDate: '', password: '' })
       closeModal(); toast(employee ? 'Funcionário atualizado' : 'Funcionário cadastrado')
-    } catch (error) { setErr({ form: error.message }) } finally { setBusy(false) }
+    } catch (error) { setErr({ form: error.message }) } finally { busyRef.current = false; setBusy(false) }
   }
   const E = ({ k }) => err[k] ? <div className="fe">{err[k]}</div> : null
   return <>
-    <h2>{employee ? 'Editar' : 'Adicionar'} funcionário</h2>
+    <div className="modal-heading"><h2>{employee ? 'Editar' : 'Adicionar'} funcionário</h2><button className="ib" aria-label="Fechar" disabled={busy} onClick={requestClose}><Icon n="x" /></button></div>
     <div className="sm" style={{ marginBottom: 16 }}>{employee ? 'Atualize os dados vinculados à conta do funcionário.' : 'A conta de acesso será criada junto com o cadastro.'}</div>
     <div className="lb" style={{ marginBottom: 10 }}>Dados pessoais</div>
     <div className="fg">
@@ -53,6 +64,6 @@ export default function EmployeeForm({ employee }) {
       <Field label="Data de admissão"><input className="fi" type="date" value={f.admissionDate} onChange={set('admissionDate')} /></Field>
     </div>
     <div className="er">{err.form}</div>
-    <div className="row" style={{ justifyContent: 'flex-end', marginTop: 18 }}><button className="bt o" onClick={closeModal}>Cancelar</button><button className="bt" disabled={busy} onClick={save}><Icon n="check" /> {busy ? 'Salvando…' : 'Salvar'}</button></div>
+    <div className="row modal-actions"><button className="bt o" disabled={busy} onClick={requestClose}>Cancelar</button><button className="bt" disabled={busy} onClick={save}><Icon n="check" /> {busy ? 'Salvando…' : 'Salvar'}</button></div>
   </>
 }

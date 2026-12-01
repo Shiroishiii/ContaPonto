@@ -43,3 +43,82 @@ table{width:100%;border-collapse:collapse}th{font-size:9.5px;font-weight:500;let
 @media(max-width:900px){.clk{font-size:48px}.na{grid-template-columns:1fr!important}.na .bt{width:100%;justify-content:center}.trk{font-size:11px}}
 
 #root{height:100%}a{color:inherit;text-decoration:none}
+
+/* Shared mobile layout refinements; preserve the existing desktop layout. */
+.modal-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.modal-actions{justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.schedule-current{padding:14px;margin-bottom:16px}
+.schedule-history{border:1px solid var(--b)}
+.schedule-history-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--b)}
+.schedule-history-item:last-child{border-bottom:0}
+.nav-scrim{display:none}
+@media(max-width:640px){
+  .nav-scrim{display:block;position:fixed;inset:0;background:#0008;z-index:29}
+  .hd{gap:6px;padding:0 8px}
+  .hd .bc{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px}
+  .hd>.ib:not(.mb){display:none}
+  .hd .nb{min-width:36px}
+  .ct{padding:16px 10px}
+  .ph{gap:10px;margin-bottom:18px}
+  .ph>.row{width:100%;flex-wrap:wrap}
+  .sp,.row{flex-wrap:wrap}
+  .sp>*,.row>*{min-width:0}
+  .fl>div{flex-basis:100%;min-width:0}
+  .fl>div[style*="flex: none"]{flex-wrap:wrap}
+  .pn.pd{padding:14px}
+  .bt,.ib,.nb,.pg button{min-height:40px}
+  .bt{padding:0 12px}
+  .pg{gap:8px;flex-wrap:wrap;padding:10px}
+  .pg>span{max-width:100%;flex-wrap:wrap}
+  .sc{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .sc table{min-width:640px}
+  .mo{padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}
+  .md{width:100%;max-width:none;max-height:calc(100dvh - 16px);padding:16px;overflow-x:hidden;overflow-y:auto}
+  .modal-actions{gap:8px}
+  .modal-actions .bt{flex:1}
+  .schedule-history-item{align-items:flex-start;flex-direction:column;gap:4px}
+  .tl{gap:10px;padding:14px 0}
+  .tl>*{min-width:0}
+  #ts{left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom))}
+  #ts div{overflow-wrap:anywhere}
+  .trk{gap:4px}
+  .trk>div{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:360px){
+  h1{font-size:19px}
+  .clk{font-size:40px}
+  .md{padding:12px}
+  .modal-actions{flex-direction:column-reverse;align-items:stretch}
+  .modal-actions .bt{width:100%}
+}
+
+/* Settings page: constrain grid children so long labels and values cannot widen the layout. */
+.settings-layout{display:grid;grid-template-columns:190px minmax(0,1fr);align-items:start;gap:16px;margin-bottom:16px;min-width:0}
+.settings-nav{position:sticky;top:0;min-width:0}
+.settings-nav .nv{min-width:0;overflow-wrap:anywhere}
+.settings-content{display:grid;gap:16px;min-width:0}
+.settings-section{min-width:0;scroll-margin-top:16px}
+.settings-section h2{line-height:1.35;overflow-wrap:anywhere}
+.settings-description{margin:4px 0 16px;line-height:1.5}
+.settings-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
+.settings-field{min-width:0}
+.settings-field .lb{display:block;margin-bottom:6px}
+.settings-field .fi{display:block;min-width:0}
+.settings-note{margin-top:12px;line-height:1.5;overflow-wrap:anywhere}
+.settings-themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px;min-width:0}
+.settings-theme{display:block;width:100%;min-width:0;padding:8px;text-align:left;overflow-wrap:anywhere}
+.settings-theme.selected{border-color:var(--t)}
+.settings-theme>b{display:block;line-height:1.4}
+.settings-theme>.sm{margin-top:3px;line-height:1.5}
+.settings-preview{height:56px;border:1px solid var(--b);margin-bottom:10px}
+@media(max-width:900px){
+  .settings-layout{grid-template-columns:minmax(0,1fr);gap:8px}
+  .settings-nav{position:static}
+  .settings-content{gap:12px}
+  .settings-section{scroll-margin-top:8px}
+}
+@media(max-width:480px){
+  .settings-fields{grid-template-columns:minmax(0,1fr);gap:12px}
+  .settings-themes{grid-template-columns:minmax(0,1fr)}
+  .settings-nav .nv{padding:8px 10px}
+}
