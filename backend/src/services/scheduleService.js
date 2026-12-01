@@ -291,14 +291,10 @@ export async function assignSchedule(
             throw error;
         }
 
-        const currentAssignment = await tx.employeeSchedule.findFirst({
+        const latestAssignment = await tx.employeeSchedule.findFirst({
             where: {
                 employeeId,
-                OR: [
-                    { endDate: null },
-                    { endDate: { gte: effectiveDate } },
-                    { startDate: { gte: effectiveDate } },
-                ],
+                schedule: { companyId },
             },
             orderBy: {
                 startDate: "desc",
@@ -306,8 +302,8 @@ export async function assignSchedule(
         });
 
         if (
-            currentAssignment &&
-            effectiveDate <= currentAssignment.startDate
+            latestAssignment &&
+            effectiveDate <= latestAssignment.startDate
         ) {
             const error = new Error(
                 "A nova jornada deve começar depois da data inicial da jornada atual."
@@ -317,13 +313,16 @@ export async function assignSchedule(
         }
 
         // Encerra o vínculo anterior no dia anterior à nova jornada.
-        if (currentAssignment) {
+        if (
+            latestAssignment &&
+            (!latestAssignment.endDate || latestAssignment.endDate >= effectiveDate)
+        ) {
             const previousEndDate = new Date(effectiveDate);
             previousEndDate.setUTCDate(previousEndDate.getUTCDate() - 1);
 
             await tx.employeeSchedule.update({
                 where: {
-                    id: currentAssignment.id,
+                    id: latestAssignment.id,
                 },
                 data: {
                     endDate: previousEndDate,
@@ -369,5 +368,5 @@ export async function assignSchedule(
         });
 
         return assignment;
-    });
+    }, { isolationLevel: "Serializable" });
 }

@@ -46,22 +46,26 @@ export async function registerCompany(data) {
     } catch (error) {
         if (error.code === "P2002") {
             const target = error.meta?.target;
-            const fields = Array.isArray(target) ? target : [target];
+            const fields = (Array.isArray(target) ? target : [target])
+                .filter(Boolean)
+                .map((field) => String(field).toLowerCase());
 
-            if (fields.includes("email")) {
+            if (fields.some((field) => field.includes("email"))) {
                 const conflict = new Error("Email já cadastrado");
                 conflict.status = 409;
                 throw conflict;
             }
 
-            if (fields.includes("cnpj")) {
+            if (fields.some((field) => field.includes("cnpj"))) {
                 const conflict = new Error("CNPJ já cadastrado");
                 conflict.status = 409;
                 throw conflict;
             }
 
-            const conflict = new Error("Erro ao cadastrar empresa");
-            conflict.status = 500;
+            // The only unique values created in this transaction are email and CNPJ.
+            // Prisma may report the MySQL index name instead of a column name.
+            const conflict = new Error("Email ou CNPJ ja cadastrado.");
+            conflict.status = 409;
             throw conflict;
         }
         throw error;

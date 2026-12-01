@@ -14,6 +14,7 @@ export const enrollBiometricSchema = z.object({
   quality: z.object({
     score: z.number().min(0).max(1),
     confidence: z.number().min(0).max(1).optional(),
+
     pose: z
       .object({
         yaw: z.number().optional(),
@@ -21,6 +22,7 @@ export const enrollBiometricSchema = z.object({
         roll: z.number().optional(),
       })
       .optional(),
+
     illumination: z.number().min(0).max(1).optional(),
     sharpness: z.number().min(0).max(1).optional(),
     occlusion: z.boolean().optional(),
@@ -69,7 +71,10 @@ export const initiateVerificationSchema = z.object({
  */
 export const completeVerificationSchema = z.object({
   // Challenge ID from initiation
-  challengeId: z.string().min(32, "Challenge ID inválido").max(64),
+  challengeId: z
+    .string()
+    .min(32, "Challenge ID inválido")
+    .max(64),
 
   // Face descriptor captured during verification
   faceDescriptor: z
@@ -79,11 +84,22 @@ export const completeVerificationSchema = z.object({
   // Liveness challenge response (video frames or landmark data)
   livenessResponse: z
     .object({
-      type: z.enum(["blink", "turn_left", "turn_right", "smile", "nod"]),
+      type: z.enum([
+        "blink",
+        "turn_left",
+        "turn_right",
+        "smile",
+        "nod",
+      ]),
+
       // Landmarks over time or video frames
-      landmarks: z.array(z.array(z.array(z.number()))).optional(),
+      landmarks: z
+        .array(z.array(z.array(z.number())))
+        .optional(),
+
       // Or base64 encoded video frames
       frames: z.array(z.string()).optional(),
+
       // Timestamps for each frame
       timestamps: z.array(z.number()).optional(),
     })
@@ -142,7 +158,9 @@ export const manualPunchRequestSchema = z.object({
       z.string().datetime({ offset: true }),
       z.number().int().positive(),
     ])
-    .transform((val) => (typeof val === "string" ? new Date(val) : new Date(val))),
+    .transform((val) =>
+      typeof val === "string" ? new Date(val) : new Date(val)
+    ),
 
   // Reason for manual request
   reason: z.enum([
@@ -197,7 +215,9 @@ export const reviewManualPunchSchema = z.object({
       z.string().datetime({ offset: true }),
       z.number().int().positive(),
     ])
-    .transform((val) => (typeof val === "string" ? new Date(val) : new Date(val)))
+    .transform((val) =>
+      typeof val === "string" ? new Date(val) : new Date(val)
+    )
     .optional(),
 });
 
@@ -210,7 +230,10 @@ export const listManualPunchRequestsSchema = z.object({
   limit: z.coerce.number().int().positive().max(100).default(20),
 
   // Filters
-  status: z.enum(["PENDING", "APPROVED", "REJECTED", "CANCELLED"]).optional(),
+  status: z
+    .enum(["PENDING", "APPROVED", "REJECTED", "CANCELLED"])
+    .optional(),
+
   employeeId: z.coerce.number().int().positive().optional(),
   punchType: z.enum(["ENTRY", "BREAK_START", "BREAK_END", "EXIT"]).optional(),
   startDate: z.string().datetime({ offset: true }).optional(),
@@ -223,7 +246,11 @@ export const listManualPunchRequestsSchema = z.object({
 export const listVerificationAttemptsSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),
-  status: z.enum(["PENDING", "APPROVED", "REJECTED", "EXPIRED"]).optional(),
+
+  status: z
+    .enum(["PENDING", "APPROVED", "REJECTED", "EXPIRED"])
+    .optional(),
+
   employeeId: z.coerce.number().int().positive().optional(),
   startDate: z.string().datetime({ offset: true }).optional(),
   endDate: z.string().datetime({ offset: true }).optional(),

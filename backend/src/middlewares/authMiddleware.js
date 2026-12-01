@@ -1,6 +1,6 @@
 
 import jwt from "jsonwebtoken";
-import  prisma  from "../config/database.js";
+import prisma from "../config/database.js";
 
 export async function authenticate(req, res, next) {
     try {
